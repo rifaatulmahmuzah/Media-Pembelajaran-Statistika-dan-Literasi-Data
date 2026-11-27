@@ -1,0 +1,1626 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StatVisio AR/VR — Media Pembelajaran Statistika Dasar & Literasi Data</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <!-- Font Awesome untuk Ikon Edukasi & AR/VR -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Three.js & OrbitControls (r128) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              400: '#818cf8',
+              500: '#6366f1',
+              600: '#4f46e5',
+              900: '#312e81',
+            },
+            accent: {
+              400: '#2dd4bf',
+              500: '#14b8a6',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Custom Scrollbar & Glassmorphism Enhancements */
+    body {
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+
+    html:not(.dark) .glass-panel {
+      background: rgba(255, 255, 255, 0.82);
+      border: 1px solid rgba(15, 23, 42, 0.1);
+    }
+
+    .glass-card {
+      background: rgba(30, 41, 59, 0.55);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+
+    html:not(.dark) .glass-card {
+      background: rgba(241, 245, 249, 0.85);
+      border: 1px solid rgba(15, 23, 42, 0.08);
+    }
+
+    /* Range Slider Styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(100, 116, 139, 0.35);
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #6366f1;
+      border: 2px solid #ffffff;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(99, 102, 241, 0.6);
+      transition: transform 0.15s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    /* AR Reticle / HUD Scanline */
+    .ar-reticle {
+      pointer-events: none;
+      background-image: radial-gradient(circle at center, transparent 60%, rgba(20, 184, 166, 0.08) 100%);
+    }
+
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      70% { transform: scale(1.15); opacity: 0.2; }
+      100% { transform: scale(0.95); opacity: 0.8; }
+    }
+
+    .pulse-indicator {
+      animation: pulse-ring 2.2s infinite ease-in-out;
+    }
+
+    /* Custom thin scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.5);
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-300 min-h-screen flex flex-col">
+
+  <!-- Toast / Notification Banner (Pengganti alert()) -->
+  <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none w-11/12 max-w-md"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="glass-panel sticky top-0 z-40 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-teal-400 flex items-center justify-center text-white shadow-lg shadow-indigo-500/30">
+        <i class="fa-solid fa-vr-cardboard text-lg"></i>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="font-extrabold text-base sm:text-lg tracking-tight bg-gradient-to-r from-indigo-400 via-purple-300 to-teal-300 bg-clip-text text-transparent">
+            StatVisio AR/VR
+          </h1>
+          <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/30">
+            WebXR + Gemini AI
+          </span>
+        </div>
+        <p class="text-xs text-slate-400 hidden sm:block">Media Pembelajaran Interaktif Statistika Dasar &amp; Literasi Data</p>
+      </div>
+    </div>
+
+    <!-- Mode Switcher (3D/VR Imersif vs Kamera AR Web) -->
+    <div class="flex items-center gap-2 flex-wrap">
+      <div class="flex rounded-xl p-1 bg-slate-800/80 border border-slate-700/70">
+        <button id="btn-mode-3d" onclick="setViewportMode('3d')" class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 bg-indigo-600 text-white shadow transition">
+          <i class="fa-solid fa-cube"></i>
+          <span>Mode 3D/VR</span>
+        </button>
+        <button id="btn-mode-ar" onclick="setViewportMode('ar')" class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 text-slate-300 hover:text-white transition">
+          <i class="fa-solid fa-camera"></i>
+          <span>Kamera AR</span>
+        </button>
+        <button id="btn-mode-desk" onclick="setViewportMode('desk')" class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 text-slate-300 hover:text-white transition" title="Simulasi AR Meja Belajar Virtual">
+          <i class="fa-solid fa-desktop"></i>
+          <span class="hidden md:inline">AR Meja Virtual</span>
+        </button>
+      </div>
+
+      <!-- Tombol Kuis Literasi Data -->
+      <button onclick="toggleQuizModal(true)" class="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-semibold flex items-center gap-1.5 transition">
+        <i class="fa-solid fa-trophy"></i>
+        <span>Tantangan Kuis</span>
+        <span id="quiz-score-badge" class="ml-1 px-1.5 py-0.2 bg-amber-500 text-slate-950 rounded-md font-bold text-[10px]">0/4</span>
+      </button>
+
+      <!-- Toggle Tema Gelap / Terang -->
+      <button id="btn-theme" onclick="toggleTheme()" class="w-9 h-9 rounded-xl glass-card flex items-center justify-center text-slate-300 hover:text-indigo-400 transition" title="Ubah Tema Gelap/Terang">
+        <i id="theme-icon" class="fa-solid fa-sun"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace Grid -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-3 sm:p-4 max-w-[1600px] w-full mx-auto">
+
+    <!-- KOLOM KIRI (3 Kolom di Desktop): Navigasi Modul & Kontrol Parameter 3D -->
+    <section class="lg:col-span-3 flex flex-col gap-4 order-2 lg:order-1">
+
+      <!-- Pilihan Modul Statistika 3D -->
+      <div class="glass-panel rounded-2xl p-4 shadow-xl">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+            <i class="fa-solid fa-layer-group text-indigo-400"></i> Modul Visualisasi 3D
+          </h2>
+          <span class="text-[11px] text-slate-400 font-mono">3 Modul</span>
+        </div>
+
+        <div class="grid grid-cols-1 gap-2">
+          <button id="mod-btn-normal" onclick="switchModule('normal')" class="module-btn text-left p-3 rounded-xl border transition flex items-start gap-3 bg-indigo-600/20 border-indigo-500/60 text-white">
+            <div class="w-8 h-8 rounded-lg bg-indigo-500/30 flex items-center justify-center text-indigo-300 shrink-0 mt-0.5">
+              <i class="fa-solid fa-bell-concierge"></i>
+            </div>
+            <div>
+              <div class="text-sm font-bold">1. Distribusi Normal 3D</div>
+              <div class="text-[11px] text-slate-300">Kurva lonceng, Mean (μ), SD (σ), &amp; area Z-Score</div>
+            </div>
+          </button>
+
+          <button id="mod-btn-scatter" onclick="switchModule('scatter')" class="module-btn text-left p-3 rounded-xl border border-slate-700/60 hover:border-indigo-500/40 bg-slate-900/40 transition flex items-start gap-3 text-slate-300">
+            <div class="w-8 h-8 rounded-lg bg-teal-500/20 flex items-center justify-center text-teal-300 shrink-0 mt-0.5">
+              <i class="fa-solid fa-braille"></i>
+            </div>
+            <div>
+              <div class="text-sm font-bold">2. Scatter Plot &amp; Regresi 3D</div>
+              <div class="text-[11px] text-slate-400">Korelasi (r), bidang regresi, &amp; uji dampak outlier</div>
+            </div>
+          </button>
+
+          <button id="mod-btn-boxplot" onclick="switchModule('boxplot')" class="module-btn text-left p-3 rounded-xl border border-slate-700/60 hover:border-indigo-500/40 bg-slate-900/40 transition flex items-start gap-3 text-slate-300">
+            <div class="w-8 h-8 rounded-lg bg-purple-500/20 flex items-center justify-center text-purple-300 shrink-0 mt-0.5">
+              <i class="fa-solid fa-chart-column"></i>
+            </div>
+            <div>
+              <div class="text-sm font-bold">3. Boxplot Multivariat 3D</div>
+              <div class="text-[11px] text-slate-400">Median, Q1-Q3, IQR, &amp; perbandingan antar kelompok</div>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Kontrol Parameter Interaktif Real-Time -->
+      <div class="glass-panel rounded-2xl p-4 shadow-xl flex-1 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+              <i class="fa-solid fa-sliders text-teal-400"></i> Parameter Objek 3D
+            </h2>
+            <button onclick="resetCurrentModule()" class="text-[11px] text-indigo-400 hover:text-indigo-300 font-medium flex items-center gap-1">
+              <i class="fa-solid fa-rotate-left"></i> Reset
+            </button>
+          </div>
+
+          <!-- KONTROL MODUL 1: DISTRIBUSI NORMAL -->
+          <div id="controls-normal" class="space-y-4">
+            <div class="glass-card p-3 rounded-xl">
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="font-medium text-slate-300">Mean / Rata-rata (μ)</span>
+                <span id="val-mean" class="font-mono font-bold text-indigo-400">0.0</span>
+              </div>
+              <input id="slider-mean" type="range" min="-2.5" max="2.5" step="0.1" value="0" class="w-full" oninput="updateNormalParams()" />
+              <p class="text-[10px] text-slate-400 mt-1">Menggeser pusat puncak kurva sepanjang sumbu X.</p>
+            </div>
+
+            <div class="glass-card p-3 rounded-xl">
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="font-medium text-slate-300">Standar Deviasi (σ)</span>
+                <span id="val-sd" class="font-mono font-bold text-teal-400">1.0</span>
+              </div>
+              <input id="slider-sd" type="range" min="0.5" max="2.0" step="0.1" value="1.0" class="w-full" oninput="updateNormalParams()" />
+              <p class="text-[10px] text-slate-400 mt-1">Mengatur lebar sebaran &amp; ketinggian puncak kurva.</p>
+            </div>
+
+            <div class="glass-card p-3 rounded-xl">
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="font-medium text-slate-300">Batas Z-Score (Arsir Probabilitas)</span>
+                <span id="val-zscore" class="font-mono font-bold text-amber-400">±1.0 σ (68.3%)</span>
+              </div>
+              <input id="slider-zscore" type="range" min="0.5" max="3.0" step="0.1" value="1.0" class="w-full" oninput="updateNormalParams()" />
+              <p class="text-[10px] text-slate-400 mt-1">Menyorot proporsi luas area di bawah kurva 3D.</p>
+            </div>
+          </div>
+
+          <!-- KONTROL MODUL 2: SCATTER PLOT & REGRESI -->
+          <div id="controls-scatter" class="space-y-4 hidden">
+            <div class="glass-card p-3 rounded-xl">
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="font-medium text-slate-300">Koefisien Korelasi (r)</span>
+                <span id="val-corr" class="font-mono font-bold text-teal-400">+0.80</span>
+              </div>
+              <input id="slider-corr" type="range" min="-0.95" max="0.95" step="0.05" value="0.80" class="w-full" oninput="updateScatterParams()" />
+              <p class="text-[10px] text-slate-400 mt-1">Ubah arah (-1 hingga +1) dan kerapatan titik terhadap bidang regresi.</p>
+            </div>
+
+            <div class="glass-card p-3 rounded-xl">
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="font-medium text-slate-300">Jumlah Sampel Data (n)</span>
+                <span id="val-samples" class="font-mono font-bold text-indigo-400">45 titik</span>
+              </div>
+              <input id="slider-samples" type="range" min="15" max="90" step="5" value="45" class="w-full" oninput="updateScatterParams()" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="addScatterOutlier()" class="p-2.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                <i class="fa-solid fa-plus-circle"></i> Tambah Outlier
+              </button>
+              <button onclick="clearScatterOutliers()" class="p-2.5 rounded-xl bg-slate-700/50 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                <i class="fa-solid fa-eraser"></i> Hapus Outlier
+              </button>
+            </div>
+            <div class="text-[11px] text-slate-400 bg-slate-900/60 p-2.5 rounded-xl border border-slate-800">
+              Outlier aktif: <span id="val-outlier-count" class="font-mono font-bold text-rose-400">0</span> titik. Amati bagaimana 1 outlier ekstrem menarik kemiringan garis regresi!
+            </div>
+          </div>
+
+          <!-- KONTROL MODUL 3: BOXPLOT MULTIVARIAT 3D -->
+          <div id="controls-boxplot" class="space-y-4 hidden">
+            <div class="glass-card p-3 rounded-xl">
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="font-medium text-slate-300">Variabilitas Kelompok B (IQR)</span>
+                <span id="val-iqr" class="font-mono font-bold text-purple-400">Sedang (1.5x)</span>
+              </div>
+              <input id="slider-iqr" type="range" min="0.5" max="2.5" step="0.1" value="1.5" class="w-full" oninput="updateBoxplotParams()" />
+              <p class="text-[10px] text-slate-400 mt-1">Memperbesar/memperkecil kotak Q1–Q3 (50% data tengah).</p>
+            </div>
+
+            <div class="glass-card p-3 rounded-xl">
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="font-medium text-slate-300">Kemencengan (Skewness) Kel. C</span>
+                <span id="val-skew" class="font-mono font-bold text-amber-400">Positif (+0.8)</span>
+              </div>
+              <input id="slider-skew" type="range" min="-1.5" max="1.5" step="0.1" value="0.8" class="w-full" oninput="updateBoxplotParams()" />
+              <p class="text-[10px] text-slate-400 mt-1">Menggeser posisi garis Median di dalam kotak Q1–Q3.</p>
+            </div>
+
+            <button onclick="toggleBoxplotOutliers()" id="btn-box-outlier" class="w-full p-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-semibold flex items-center justify-center gap-2 transition">
+              <i class="fa-solid fa-eye"></i> Tampilkan/Sembunyikan Titik Outlier
+            </button>
+          </div>
+        </div>
+
+        <!-- Ringkasan Konsep Statistika Kontekstual -->
+        <div class="mt-4 pt-3 border-t border-slate-700/60">
+          <div class="flex items-center gap-1.5 text-xs font-bold text-indigo-300 mb-1">
+            <i class="fa-solid fa-lightbulb"></i>
+            <span id="concept-title">Konsep: Distribusi Normal</span>
+          </div>
+          <p id="concept-desc" class="text-[11px] leading-relaxed text-slate-300">
+            Sekitar 68,2% data berada dalam ±1σ dari rata-rata (μ), 95,4% dalam ±2σ, dan 99,7% dalam ±3σ (Aturan Empiris).
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- KOLOM TENGAH (5 Kolom di Desktop): Viewport 3D / WebAR / VR -->
+    <section class="lg:col-span-5 flex flex-col gap-3 order-1 lg:order-2">
+      <div id="viewport-wrapper" class="relative w-full h-[420px] sm:h-[520px] lg:h-[640px] rounded-2xl overflow-hidden border border-slate-700/80 shadow-2xl bg-slate-900 select-none">
+
+        <!-- Video Feed untuk Mode Kamera AR Nyata -->
+        <video id="ar-camera-feed" autoplay playsinline muted class="hidden absolute inset-0 w-full h-full object-cover z-0"></video>
+
+        <!-- Canvas Three.js -->
+        <canvas id="three-canvas" class="relative z-10 w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+
+        <!-- Overlay HUD Atas di dalam Viewport -->
+        <div class="absolute top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+          <div class="glass-panel px-3 py-1.5 rounded-xl flex items-center gap-2 pointer-events-auto">
+            <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 pulse-indicator"></span>
+            <span id="viewport-status-text" class="text-[11px] font-mono font-semibold text-slate-200">
+              3D/VR INTERAKTIF AKTIF
+            </span>
+          </div>
+
+          <!-- Label Konteks Studi Kasus Aktif -->
+          <div id="dataset-badge" class="glass-panel px-3 py-1.5 rounded-xl text-[11px] font-medium text-teal-300 border border-teal-500/30 pointer-events-auto max-w-[240px] truncate">
+            <i class="fa-solid fa-database mr-1"></i> Dataset: Standar Akademik
+          </div>
+        </div>
+
+        <!-- AR Reticle Guide (Tampil saat mode AR) -->
+        <div id="ar-hud-overlay" class="hidden absolute inset-0 z-15 ar-reticle flex items-center justify-center">
+          <div class="w-48 h-48 border-2 border-dashed border-teal-400/40 rounded-full flex items-center justify-center">
+            <div class="w-2 h-2 bg-teal-400 rounded-full"></div>
+          </div>
+          <div class="absolute bottom-14 bg-slate-950/80 text-teal-300 text-[11px] px-3 py-1 rounded-full border border-teal-500/40">
+            <i class="fa-solid fa-hand-pointer mr-1"></i> Geser 1 jari untuk memutar objek AR • Cubit untuk zoom
+          </div>
+        </div>
+
+        <!-- Kontrol Cepat Kamera 3D di Bawah Viewport -->
+        <div class="absolute bottom-3 left-3 right-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
+          <div class="glass-panel px-3 py-1.5 rounded-xl text-[11px] text-slate-300 hidden sm:flex items-center gap-3 pointer-events-auto">
+            <span><i class="fa-solid fa-rotate text-indigo-400 mr-1"></i> Putar: Drag</span>
+            <span><i class="fa-solid fa-magnifying-glass-plus text-teal-400 mr-1"></i> Zoom: Scroll</span>
+          </div>
+
+          <div class="flex items-center gap-1.5 ml-auto pointer-events-auto">
+            <button onclick="toggleAutoRotate()" id="btn-autorotate" class="glass-panel hover:bg-indigo-600/40 px-3 py-1.5 rounded-xl text-xs font-medium text-slate-200 flex items-center gap-1.5 transition" title="Putar Otomatis 360°">
+              <i class="fa-solid fa-arrows-spin"></i>
+              <span>Auto-Rotasi</span>
+            </button>
+            <button onclick="resetCameraView()" class="glass-panel hover:bg-slate-700/70 px-3 py-1.5 rounded-xl text-xs font-medium text-slate-200 flex items-center gap-1.5 transition" title="Reset Sudut Kamera">
+              <i class="fa-solid fa-crosshairs"></i>
+              <span>Fokus</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bar Statistik Real-time di bawah Viewport -->
+      <div id="live-metrics-bar" class="glass-panel rounded-2xl p-3 grid grid-cols-3 gap-2 text-center">
+        <div class="glass-card p-2 rounded-xl">
+          <div id="metric-1-label" class="text-[10px] uppercase tracking-wider text-slate-400">Rata-rata (μ)</div>
+          <div id="metric-1-val" class="text-sm sm:text-base font-mono font-bold text-indigo-400">0.00</div>
+        </div>
+        <div class="glass-card p-2 rounded-xl">
+          <div id="metric-2-label" class="text-[10px] uppercase tracking-wider text-slate-400">Simpangan Baku (σ)</div>
+          <div id="metric-2-val" class="text-sm sm:text-base font-mono font-bold text-teal-400">1.00</div>
+        </div>
+        <div class="glass-card p-2 rounded-xl">
+          <div id="metric-3-label" class="text-[10px] uppercase tracking-wider text-slate-400">Area Probabilitas</div>
+          <div id="metric-3-val" class="text-sm sm:text-base font-mono font-bold text-amber-400">68.27%</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- KOLOM KANAN (4 Kolom di Desktop): Asisten Tutor Generative AI (Gemini API) -->
+    <section class="lg:col-span-4 glass-panel rounded-2xl p-4 shadow-xl flex flex-col h-[580px] lg:h-[732px] order-3">
+      <!-- Header AI Tutor -->
+      <div class="flex items-center justify-between pb-3 border-b border-slate-700/60">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-teal-500 to-indigo-500 flex items-center justify-center text-white shadow">
+            <i class="fa-solid fa-robot"></i>
+          </div>
+          <div>
+            <h2 class="text-sm font-bold text-white flex items-center gap-1.5">
+              AI Data Tutor
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">Gemini AI</span>
+            </h2>
+            <p class="text-[11px] text-slate-400">Asisten Literasi Data &amp; Analisis Visual 3D</p>
+          </div>
+        </div>
+        <button onclick="clearChatHistory()" class="text-xs text-slate-400 hover:text-rose-400 transition p-1.5" title="Bersihkan Percakapan">
+          <i class="fa-solid fa-trash-can"></i>
+        </button>
+      </div>
+
+      <!-- Tombol Aksi Cepat AI & Generator Studi Kasus -->
+      <div class="py-3 border-b border-slate-700/60 space-y-2.5">
+        <button onclick="explainCurrentVisualization()" id="btn-explain-3d" class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-xs font-semibold shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2 transition">
+          <i class="fa-solid fa-wand-magic-sparkles"></i>
+          <span>Jelaskan Visualisasi 3D Saat Ini</span>
+        </button>
+
+        <!-- Generator Studi Kasus Data Nyata -->
+        <div class="glass-card p-2.5 rounded-xl space-y-2">
+          <label class="text-[11px] font-semibold text-teal-300 flex items-center gap-1.5">
+            <i class="fa-solid fa-flask"></i> Buat Studi Kasus Data Nyata (Auto-3D):
+          </label>
+          <div class="flex gap-1.5">
+            <input id="case-topic-input" type="text" placeholder="Misal: nilai ujian, penjualan kopi, tinggi badan..." class="flex-1 bg-slate-900/80 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-teal-400" onkeydown="if(event.key==='Enter') generateRealCaseStudy()" />
+            <button onclick="generateRealCaseStudy()" id="btn-generate-case" class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold shrink-0 transition flex items-center gap-1">
+              <i class="fa-solid fa-bolt"></i> Buat
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Area Pesan Chat AI -->
+      <div id="chat-messages" class="flex-1 overflow-y-auto py-3 space-y-3 pr-1 text-xs leading-relaxed">
+        <!-- Pesan Pembuka dari AI Tutor -->
+        <div class="flex gap-2.5">
+          <div class="w-7 h-7 rounded-lg bg-indigo-500/20 border border-indigo-500/40 flex items-center justify-center text-indigo-300 shrink-0 mt-0.5">
+            <i class="fa-solid fa-sparkles text-[11px]"></i>
+          </div>
+          <div class="glass-card p-3 rounded-2xl rounded-tl-none text-slate-200 space-y-1.5">
+            <p class="font-semibold text-indigo-300">Halo! Selamat datang di StatVisio AR/VR 👋</p>
+            <p>Saya adalah <strong>AI Data Tutor</strong> Anda. Silakan ubah slider parameter di sebelah kiri untuk memanipulasi objek 3D, atau coba fitur berikut:</p>
+            <ul class="list-disc list-inside text-slate-300 space-y-1 text-[11px]">
+              <li>Klik <strong>"Jelaskan Visualisasi 3D Saat Ini"</strong> untuk interpretasi instan.</li>
+              <li>Ketik topik di <strong>"Buat Studi Kasus Data Nyata"</strong> agar grafik 3D menyesuaikan otomatis.</li>
+              <li>Tanyakan konsep literasi data seperti <em>korelasi vs kausalitas</em> atau <em>bias sampel</em>.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Saran Pertanyaan Cepat (Chips) -->
+      <div class="pt-2 pb-2 flex gap-1.5 overflow-x-auto no-scrollbar">
+        <button onclick="askQuickQuestion('Mengapa korelasi tinggi belum tentu berarti sebab-akibat (kausalitas)?')" class="shrink-0 text-[10px] px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+          Korelasi vs Kausalitas?
+        </button>
+        <button onclick="askQuickQuestion('Bagaimana satu outlier ekstrem bisa menipu pembaca grafik rata-rata?')" class="shrink-0 text-[10px] px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+          Bahaya Outlier?
+        </button>
+        <button onclick="askQuickQuestion('Kapan kita lebih baik memakai Median dibanding Mean?')" class="shrink-0 text-[10px] px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+          Mean vs Median?
+        </button>
+      </div>
+
+      <!-- Input Chat Bebas -->
+      <div class="pt-2 border-t border-slate-700/60 flex gap-2">
+        <input id="chat-input" type="text" placeholder="Tanya AI Tutor tentang statistika & literasi data..." class="flex-1 bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" onkeydown="if(event.key==='Enter') sendUserChat()" />
+        <button onclick="sendUserChat()" id="btn-send-chat" class="px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition flex items-center justify-center">
+          <i class="fa-solid fa-paper-plane"></i>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL KUIS INTERAKTIF LITERASI DATA -->
+  <div id="quiz-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass-panel max-w-lg w-full rounded-2xl p-5 sm:p-6 shadow-2xl border border-indigo-500/30 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-700/60 pb-3">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center">
+            <i class="fa-solid fa-graduation-cap"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-bold text-white">Evaluasi Literasi Data &amp; Praktik 3D</h3>
+            <p id="quiz-progress-text" class="text-[11px] text-slate-400">Tantangan 1 dari 4</p>
+          </div>
+        </div>
+        <button onclick="toggleQuizModal(false)" class="text-slate-400 hover:text-white p-1">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div id="quiz-body" class="space-y-4">
+        <div class="glass-card p-3.5 rounded-xl">
+          <span id="quiz-type-badge" class="inline-block text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 mb-2">
+            Tantangan Manipulasi 3D
+          </span>
+          <p id="quiz-question" class="text-sm font-medium text-slate-100 leading-relaxed">
+            Memuat pertanyaan...
+          </p>
+        </div>
+
+        <!-- Pilihan Jawaban (Untuk Soal Pilihan Ganda) -->
+        <div id="quiz-options" class="space-y-2"></div>
+
+        <!-- Area Feedback Kuis -->
+        <div id="quiz-feedback" class="hidden p-3 rounded-xl text-xs leading-relaxed"></div>
+      </div>
+
+      <div class="flex items-center justify-between pt-3 border-t border-slate-700/60">
+        <button onclick="applyQuizHintTo3D()" id="btn-quiz-sync" class="text-xs text-teal-400 hover:text-teal-300 font-medium flex items-center gap-1.5">
+          <i class="fa-solid fa-cube"></i> Buka Modul Terkait di 3D
+        </button>
+        <div class="flex gap-2">
+          <button onclick="nextQuizQuestion()" id="btn-next-quiz" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition">
+            Soal Berikutnya <i class="fa-solid fa-arrow-right ml-1"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCRIPT UTAMA APLIKASI (THREE.JS + WEBAR + GEMINI API + KUIS) -->
+  <script>
+    // =========================================================================
+    // 1. KONFIGURASI GLOBAL & STATE APLIKASI
+    // =========================================================================
+    const apiKey = ""; // Otomatis diisi oleh lingkungan runtime
+    const GEMINI_MODEL = "gemini-3-flash-preview";
+
+    const appState = {
+      currentModule: 'normal', // 'normal' | 'scatter' | 'boxplot'
+      viewportMode: '3d',      // '3d' | 'ar' | 'desk'
+      isDark: true,
+      autoRotate: false,
+      activeDatasetTitle: "Standar Akademik",
+      // Parameter Modul 1: Normal
+      normal: {
+        mean: 0.0,
+        sd: 1.0,
+        zScore: 1.0
+      },
+      // Parameter Modul 2: Scatter & Regresi
+      scatter: {
+        correlation: 0.80,
+        sampleCount: 45,
+        outliers: [] // Array of {x, y, z}
+      },
+      // Parameter Modul 3: Boxplot Multivariat
+      boxplot: {
+        iqrScaleB: 1.5,
+        skewC: 0.8,
+        showOutliers: true
+      }
+    };
+
+    // =========================================================================
+    // 2. UTILITAS NOTIFIKASI UI (PENGGANTI ALERT)
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-900/95 border-indigo-500/60 text-indigo-200',
+        success: 'bg-slate-900/95 border-teal-500/60 text-teal-200',
+        warning: 'bg-slate-900/95 border-amber-500/60 text-amber-200',
+        error: 'bg-slate-900/95 border-rose-500/60 text-rose-200'
+      };
+      const icons = {
+        info: 'fa-circle-info text-indigo-400',
+        success: 'fa-circle-check text-teal-400',
+        warning: 'fa-triangle-exclamation text-amber-400',
+        error: 'fa-circle-xmark text-rose-400'
+      };
+      toast.className = `glass-panel border px-4 py-3 rounded-xl shadow-2xl text-xs font-medium flex items-center gap-2.5 transition-all duration-300 transform translate-y-0 opacity-100 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-sm"></i><span>${message}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-10px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    // =========================================================================
+    // 3. INISIALISASI THREE.JS & ORBITCONTROLS (VIEWPORT 3D / AR / VR)
+    // =========================================================================
+    let scene, camera, renderer, controls;
+    let gridHelper, axesHelper, virtualDeskGroup;
+    let activeVizGroup; // Grup objek 3D utama untuk modul yang sedang aktif
+    let arCameraStream = null;
+
+    function initThreeJS() {
+      const wrapper = document.getElementById('viewport-wrapper');
+      const canvas = document.getElementById('three-canvas');
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x090d16);
+
+      // Kamera Perspektif
+      const width = wrapper.clientWidth;
+      const height = wrapper.clientHeight;
+      camera = new THREE.PerspectiveCamera(48, width / height, 0.1, 1000);
+      camera.position.set(5.5, 4.5, 7.5);
+
+      // Renderer dengan alpha: true agar mendukung latar kamera AR
+      renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+
+      // Pencahayaan 3 Titik untuk Kedalaman Objek 3D
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+      scene.add(ambientLight);
+
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.95);
+      dirLight.position.set(8, 12, 10);
+      dirLight.castShadow = true;
+      scene.add(dirLight);
+
+      const rimLight = new THREE.PointLight(0x2dd4bf, 0.7, 25);
+      rimLight.position.set(-8, 6, -6);
+      scene.add(rimLight);
+
+      // Grid & Sumbu Koordinat 3D
+      gridHelper = new THREE.GridHelper(10, 20, 0x4f46e5, 0x1e293b);
+      scene.add(gridHelper);
+
+      axesHelper = new THREE.AxesHelper(5.2);
+      scene.add(axesHelper);
+
+      // Meja Belajar Virtual (Untuk Mode Simulasi AR Meja Virtual)
+      buildVirtualDesk();
+
+      // Grup Visualisasi Aktif
+      activeVizGroup = new THREE.Group();
+      scene.add(activeVizGroup);
+
+      // OrbitControls untuk interaksi sentuh (mobile) & mouse (desktop)
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.minDistance = 2.5;
+      controls.maxDistance = 20;
+      controls.maxPolarAngle = Math.PI * 0.85;
+
+      // Render modul pertama (Distribusi Normal 3D)
+      renderNormalDistribution3D();
+
+      // Responsif saat ukuran layar berubah
+      window.addEventListener('resize', onWindowResize);
+    }
+
+    function buildVirtualDesk() {
+      virtualDeskGroup = new THREE.Group();
+      // Permukaan meja kayu modern
+      const deskGeo = new THREE.BoxGeometry(13, 0.3, 9);
+      const deskMat = new THREE.MeshStandardMaterial({
+        color: 0x334155,
+        roughness: 0.6,
+        metalness: 0.1
+      });
+      const deskMesh = new THREE.Mesh(deskGeo, deskMat);
+      deskMesh.position.y = -0.18;
+      virtualDeskGroup.add(deskMesh);
+
+      // Alas Hologram AR di atas meja
+      const padGeo = new THREE.RingGeometry(4.6, 4.85, 64);
+      const padMat = new THREE.MeshBasicMaterial({ color: 0x14b8a6, side: THREE.DoubleSide });
+      const padMesh = new THREE.Mesh(padGeo, padMat);
+      padMesh.rotation.x = -Math.PI / 2;
+      padMesh.position.y = 0.01;
+      virtualDeskGroup.add(padMesh);
+
+      virtualDeskGroup.visible = false;
+      scene.add(virtualDeskGroup);
+    }
+
+    function onWindowResize() {
+      const wrapper = document.getElementById('viewport-wrapper');
+      if (!wrapper || !renderer || !camera) return;
+      const width = wrapper.clientWidth;
+      const height = wrapper.clientHeight;
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (controls) {
+        controls.autoRotate = appState.autoRotate;
+        controls.autoRotateSpeed = 1.6;
+        controls.update();
+      }
+      if (renderer && scene && camera) {
+        renderer.render(scene, camera);
+      }
+    }
+
+    // =========================================================================
+    // 4. PEMBANGUNAN OBJEK 3D UNTUK 3 MODUL STATISTIKA
+    // =========================================================================
+    function clearVizGroup() {
+      while (activeVizGroup.children.length > 0) {
+        const obj = activeVizGroup.children[0];
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          if (Array.isArray(obj.material)) obj.material.forEach(m => m.dispose());
+          else obj.material.dispose();
+        }
+        activeVizGroup.remove(obj);
+      }
+    }
+
+    // Fungsi kepadatan probabilitas Normal (PDF)
+    function normalPDF(x, mean, sd) {
+      const coeff = 1 / (sd * Math.sqrt(2 * Math.PI));
+      const exponent = -0.5 * Math.pow((x - mean) / sd, 2);
+      return coeff * Math.exp(exponent);
+    }
+
+    // Perkiraan fungsi distribusi kumulatif (CDF) untuk menghitung persentase area Z-Score
+    function erf(x) {
+      const sign = x >= 0 ? 1 : -1;
+      x = Math.abs(x);
+      const a1 = 0.254829592, a2 = -0.284496736, a3 = 1.421413741;
+      const a4 = -1.453152027, a5 = 1.061405429, p = 0.3275911;
+      const t = 1 / (1 + p * x);
+      const y = 1 - (((((a5 * t + a4) * t) + a3) * t + a2) * t + a1) * t * Math.exp(-x * x);
+      return sign * y;
+    }
+
+    // --- MODUL A: DISTRIBUSI NORMAL & KURVA LONCENG 3D ---
+    function renderNormalDistribution3D() {
+      clearVizGroup();
+      const { mean, sd, zScore } = appState.normal;
+
+      const xMin = -4.5, xMax = 4.5;
+      const segments = 90;
+      const depth = 2.2;
+      const heightScale = 5.5;
+
+      // Bangun irisan balok/prisma 3D agar area dalam batas Z-score terarsir jelas
+      const step = (xMax - xMin) / segments;
+      const lowerBound = mean - zScore * sd;
+      const upperBound = mean + zScore * sd;
+
+      for (let i = 0; i < segments; i++) {
+        const x1 = xMin + i * step;
+        const x2 = x1 + step;
+        const xMid = (x1 + x2) / 2;
+        const yVal = Math.max(0.03, normalPDF(xMid, mean, sd) * heightScale);
+
+        const isInsideZ = (xMid >= lowerBound && xMid <= upperBound);
+
+        const barGeo = new THREE.BoxGeometry(step * 0.92, yVal, depth);
+        const barMat = new THREE.MeshStandardMaterial({
+          color: isInsideZ ? 0x14b8a6 : 0x4f46e5,
+          transparent: true,
+          opacity: isInsideZ ? 0.88 : 0.35,
+          roughness: 0.3,
+          metalness: 0.15
+        });
+
+        const barMesh = new THREE.Mesh(barGeo, barMat);
+        barMesh.position.set(xMid, yVal / 2, 0);
+        activeVizGroup.add(barMesh);
+      }
+
+      // Garis Puncak Mean (μ) Vertikal berwarna Emas
+      const peakHeight = normalPDF(mean, mean, sd) * heightScale + 0.6;
+      const meanLineGeo = new THREE.CylinderGeometry(0.04, 0.04, peakHeight, 16);
+      const meanLineMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+      const meanLine = new THREE.Mesh(meanLineGeo, meanLineMat);
+      meanLine.position.set(mean, peakHeight / 2, 0);
+      activeVizGroup.add(meanLine);
+
+      // Update Metric Bar Bawah
+      const areaProb = erf(zScore / Math.SQRT2) * 100;
+      document.getElementById('metric-1-label').textContent = 'Rata-rata (μ)';
+      document.getElementById('metric-1-val').textContent = mean.toFixed(1);
+      document.getElementById('metric-2-label').textContent = 'Standar Deviasi (σ)';
+      document.getElementById('metric-2-val').textContent = sd.toFixed(1);
+      document.getElementById('metric-3-label').textContent = `Area ±${zScore.toFixed(1)}σ`;
+      document.getElementById('metric-3-val').textContent = `${areaProb.toFixed(1)}%`;
+      document.getElementById('val-zscore').textContent = `±${zScore.toFixed(1)} σ (${areaProb.toFixed(1)}%)`;
+    }
+
+    // --- MODUL B: SCATTER PLOT 3D & REGRESI LINEAR ---
+    let baseRandomPoints = [];
+    function generateBaseScatterSeed() {
+      baseRandomPoints = [];
+      for (let i = 0; i < 100; i++) {
+        // Box-Muller transform untuk distribusi normal acak yang konsisten
+        const u1 = Math.max(0.0001, Math.random());
+        const u2 = Math.random();
+        const z1 = Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
+        const z2 = Math.sqrt(-2.0 * Math.log(u1)) * Math.sin(2.0 * Math.PI * u2);
+        const z3 = (Math.random() - 0.5) * 2.5;
+        baseRandomPoints.push({ z1, z2, z3 });
+      }
+    }
+
+    function renderScatterPlot3D() {
+      clearVizGroup();
+      if (baseRandomPoints.length === 0) generateBaseScatterSeed();
+
+      const { correlation, sampleCount, outliers } = appState.scatter;
+      const r = correlation;
+      const points = [];
+
+      // Bangun titik-titik data sesuai koefisien korelasi r
+      for (let i = 0; i < sampleCount; i++) {
+        const seed = baseRandomPoints[i];
+        const x = Math.max(-3.8, Math.min(3.8, seed.z1 * 1.3));
+        const noise = Math.sqrt(Math.max(0.01, 1 - r * r)) * seed.z2 * 1.3;
+        const yRaw = r * x + noise;
+        const y = Math.max(0.2, Math.min(4.8, yRaw + 2.5));
+        const z = seed.z3 * 1.2;
+        points.push({ x, y, z, isOutlier: false });
+      }
+
+      // Gabungkan outlier buatan pengguna
+      outliers.forEach(o => points.push({ ...o, isOutlier: true }));
+
+      // Render Bola Titik Data 3D
+      const sphereGeo = new THREE.SphereGeometry(0.11, 16, 16);
+      const outlierGeo = new THREE.SphereGeometry(0.18, 20, 20);
+
+      points.forEach(pt => {
+        const mat = new THREE.MeshStandardMaterial({
+          color: pt.isOutlier ? 0xf43f5e : 0x2dd4bf,
+          emissive: pt.isOutlier ? 0x881337 : 0x0f766e,
+          emissiveIntensity: 0.35,
+          roughness: 0.2
+        });
+        const mesh = new THREE.Mesh(pt.isOutlier ? outlierGeo : sphereGeo, mat);
+        mesh.position.set(pt.x, pt.y, pt.z);
+        activeVizGroup.add(mesh);
+      });
+
+      // Hitung Regresi Linear Sederhana (OLS: y = a + b*x) secara real-time (termasuk pengaruh outlier!)
+      let sumX = 0, sumY = 0, sumXY = 0, sumXX = 0, sumYY = 0;
+      const n = points.length;
+      points.forEach(p => {
+        sumX += p.x;
+        sumY += p.y;
+        sumXY += p.x * p.y;
+        sumXX += p.x * p.x;
+        sumYY += p.y * p.y;
+      });
+
+      const meanX = sumX / n;
+      const meanY = sumY / n;
+      const slope = (sumXY - n * meanX * meanY) / (sumXX - n * meanX * meanX || 0.001);
+      const intercept = meanY - slope * meanX;
+
+      // Hitung Korelasi Aktual (setelah ditambah outlier)
+      const num = sumXY - n * meanX * meanY;
+      const den = Math.sqrt((sumXX - n * meanX * meanX) * (sumYY - n * meanY * meanY)) || 1;
+      const actualR = Math.max(-1, Math.min(1, num / den));
+
+      // Gambar Garis & Bidang Regresi 3D
+      const xStart = -3.8, xEnd = 3.8;
+      const yStart = intercept + slope * xStart;
+      const yEnd = intercept + slope * xEnd;
+
+      const lineMat = new THREE.LineBasicMaterial({ color: 0xfbbf24, linewidth: 3 });
+      const lineGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(xStart, yStart, 0),
+        new THREE.Vector3(xEnd, yEnd, 0)
+      ]);
+      const regLine = new THREE.Line(lineGeo, lineMat);
+      activeVizGroup.add(regLine);
+
+      // Bidang Regresi Transparan 3D
+      const length = Math.hypot(xEnd - xStart, yEnd - yStart);
+      const angle = Math.atan2(yEnd - yStart, xEnd - xStart);
+      const planeGeo = new THREE.PlaneGeometry(length, 3.6);
+      const planeMat = new THREE.MeshStandardMaterial({
+        color: 0x6366f1,
+        transparent: true,
+        opacity: 0.25,
+        side: THREE.DoubleSide
+      });
+      const regPlane = new THREE.Mesh(planeGeo, planeMat);
+      regPlane.position.set((xStart + xEnd) / 2, (yStart + yEnd) / 2, 0);
+      regPlane.rotation.x = Math.PI / 2;
+      regPlane.rotation.y = -angle;
+      activeVizGroup.add(regPlane);
+
+      // Update Metric Bar
+      document.getElementById('metric-1-label').textContent = 'Korelasi Aktual (r)';
+      document.getElementById('metric-1-val').textContent = (actualR >= 0 ? '+' : '') + actualR.toFixed(2);
+      document.getElementById('metric-2-label').textContent = 'Kemiringan (Slope)';
+      document.getElementById('metric-2-val').textContent = slope.toFixed(2);
+      document.getElementById('metric-3-label').textContent = 'Determinasi (R²)';
+      document.getElementById('metric-3-val').textContent = `${(actualR * actualR * 100).toFixed(1)}%`;
+      document.getElementById('val-outlier-count').textContent = outliers.length;
+    }
+
+    // --- MODUL C: BOXPLOT & SEBARAN DATA MULTIVARIAT 3D ---
+    function renderBoxplot3D() {
+      clearVizGroup();
+      const { iqrScaleB, skewC, showOutliers } = appState.boxplot;
+
+      // Tiga Kelompok Perbandingan dalam Ruang 3D
+      const groups = [
+        {
+          name: 'Kelompok A (Simetris)',
+          x: -2.6,
+          color: 0x6366f1,
+          q1: 1.6,
+          med: 2.3,
+          q3: 3.0,
+          minW: 0.8,
+          maxW: 3.8,
+          outliers: [4.4]
+        },
+        {
+          name: 'Kelompok B (Variabel IQR)',
+          x: 0,
+          color: 0xa855f7,
+          q1: Math.max(0.7, 2.4 - 0.7 * iqrScaleB),
+          med: 2.4,
+          q3: Math.min(4.3, 2.4 + 0.7 * iqrScaleB),
+          minW: Math.max(0.2, 2.4 - 1.2 * iqrScaleB),
+          maxW: Math.min(4.9, 2.4 + 1.2 * iqrScaleB),
+          outliers: [0.15, 4.95]
+        },
+        {
+          name: 'Kelompok C (Menceng/Skew)',
+          x: 2.6,
+          color: 0x14b8a6,
+          q1: 1.4,
+          med: Math.max(1.55, Math.min(3.25, 2.4 - skewC * 0.55)),
+          q3: 3.4,
+          minW: 0.7,
+          maxW: 4.5,
+          outliers: skewC > 0 ? [4.9, 5.2] : [0.2, 0.4]
+        }
+      ];
+
+      groups.forEach(g => {
+        const boxHeight = Math.max(0.3, g.q3 - g.q1);
+        const boxCenterY = (g.q1 + g.q3) / 2;
+
+        // Kotak Q1 - Q3 (IQR) 3D
+        const boxGeo = new THREE.BoxGeometry(1.1, boxHeight, 1.1);
+        const boxMat = new THREE.MeshStandardMaterial({
+          color: g.color,
+          transparent: true,
+          opacity: 0.75,
+          roughness: 0.25
+        });
+        const boxMesh = new THREE.Mesh(boxGeo, boxMat);
+        boxMesh.position.set(g.x, boxCenterY, 0);
+        activeVizGroup.add(boxMesh);
+
+        // Bidang/Cincin Median di dalam Kotak (Berwarna Emas Terang)
+        const medGeo = new THREE.BoxGeometry(1.22, 0.08, 1.22);
+        const medMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+        const medMesh = new THREE.Mesh(medGeo, medMat);
+        medMesh.position.set(g.x, g.med, 0);
+        activeVizGroup.add(medMesh);
+
+        // Whisker Atas & Bawah
+        const whiskerHeight = g.maxW - g.minW;
+        const whiskerGeo = new THREE.CylinderGeometry(0.035, 0.035, whiskerHeight, 12);
+        const whiskerMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
+        const whiskerMesh = new THREE.Mesh(whiskerGeo, whiskerMat);
+        whiskerMesh.position.set(g.x, (g.maxW + g.minW) / 2, 0);
+        activeVizGroup.add(whiskerMesh);
+
+        // Topi Whisker (Cap Max & Min)
+        const capGeo = new THREE.BoxGeometry(0.65, 0.05, 0.65);
+        const topCap = new THREE.Mesh(capGeo, whiskerMat);
+        topCap.position.set(g.x, g.maxW, 0);
+        const botCap = new THREE.Mesh(capGeo, whiskerMat);
+        botCap.position.set(g.x, g.minW, 0);
+        activeVizGroup.add(topCap, botCap);
+
+        // Titik Outlier
+        if (showOutliers) {
+          const outGeo = new THREE.SphereGeometry(0.14, 16, 16);
+          const outMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0x9f1239, emissiveIntensity: 0.4 });
+          g.outliers.forEach(oy => {
+            const outMesh = new THREE.Mesh(outGeo, outMat);
+            outMesh.position.set(g.x, oy, 0);
+            activeVizGroup.add(outMesh);
+          });
+        }
+      });
+
+      const iqrB = (1.4 * iqrScaleB).toFixed(2);
+      document.getElementById('metric-1-label').textContent = 'IQR Kelompok B';
+      document.getElementById('metric-1-val').textContent = iqrB;
+      document.getElementById('metric-2-label').textContent = 'Skewness Kel. C';
+      document.getElementById('metric-2-val').textContent = (skewC >= 0 ? '+' : '') + skewC.toFixed(1);
+      document.getElementById('metric-3-label').textContent = 'Total Outlier';
+      document.getElementById('metric-3-val').textContent = showOutliers ? '5 Titik' : 'Tersembunyi';
+    }
+
+    // =========================================================================
+    // 5. PENGENDALI UI MODUL, SLIDER, & MODE KAMERA AR / VR
+    // =========================================================================
+    function switchModule(modName) {
+      appState.currentModule = modName;
+
+      // Update gaya tombol modul
+      document.querySelectorAll('.module-btn').forEach(btn => {
+        btn.className = 'module-btn text-left p-3 rounded-xl border border-slate-700/60 hover:border-indigo-500/40 bg-slate-900/40 transition flex items-start gap-3 text-slate-300';
+      });
+      const activeBtn = document.getElementById(`mod-btn-${modName}`);
+      if (activeBtn) {
+        activeBtn.className = 'module-btn text-left p-3 rounded-xl border transition flex items-start gap-3 bg-indigo-600/20 border-indigo-500/60 text-white';
+      }
+
+      // Tampilkan panel kontrol slider yang sesuai
+      document.getElementById('controls-normal').classList.toggle('hidden', modName !== 'normal');
+      document.getElementById('controls-scatter').classList.toggle('hidden', modName !== 'scatter');
+      document.getElementById('controls-boxplot').classList.toggle('hidden', modName !== 'boxplot');
+
+      // Update penjelasan konsep di panel kiri
+      const conceptTitle = document.getElementById('concept-title');
+      const conceptDesc = document.getElementById('concept-desc');
+
+      if (modName === 'normal') {
+        conceptTitle.textContent = 'Konsep: Distribusi Normal & Z-Score';
+        conceptDesc.textContent = 'Sekitar 68,2% data berada dalam ±1σ dari rata-rata (μ), 95,4% dalam ±2σ, dan 99,7% dalam ±3σ (Aturan Empiris).';
+        renderNormalDistribution3D();
+      } else if (modName === 'scatter') {
+        conceptTitle.textContent = 'Konsep: Korelasi & Sensitivitas Outlier';
+        conceptDesc.textContent = 'Koefisien korelasi (r) mengukur kekuatan hubungan linear (-1 s.d. +1). Satu titik outlier ekstrem dapat mendistorsi kemiringan garis regresi.';
+        renderScatterPlot3D();
+      } else if (modName === 'boxplot') {
+        conceptTitle.textContent = 'Konsep: Boxplot & Jangkauan Interkuartil';
+        conceptDesc.textContent = 'Kotak menunjukkan 50% data tengah (Q1 hingga Q3). Garis emas adalah Median. Jika median tidak di tengah kotak, distribusi bersifat menceng (skewed).';
+        renderBoxplot3D();
+      }
+    }
+
+    function updateNormalParams() {
+      appState.normal.mean = parseFloat(document.getElementById('slider-mean').value);
+      appState.normal.sd = parseFloat(document.getElementById('slider-sd').value);
+      appState.normal.zScore = parseFloat(document.getElementById('slider-zscore').value);
+
+      document.getElementById('val-mean').textContent = appState.normal.mean.toFixed(1);
+      document.getElementById('val-sd').textContent = appState.normal.sd.toFixed(1);
+      renderNormalDistribution3D();
+    }
+
+    function updateScatterParams() {
+      appState.scatter.correlation = parseFloat(document.getElementById('slider-corr').value);
+      appState.scatter.sampleCount = parseInt(document.getElementById('slider-samples').value, 10);
+
+      const r = appState.scatter.correlation;
+      document.getElementById('val-corr').textContent = (r >= 0 ? '+' : '') + r.toFixed(2);
+      document.getElementById('val-samples').textContent = `${appState.scatter.sampleCount} titik`;
+      renderScatterPlot3D();
+    }
+
+    function addScatterOutlier() {
+      // Tambahkan titik outlier ekstrem di sudut berlawanan dari tren utama
+      const sign = appState.scatter.correlation >= 0 ? -1 : 1;
+      appState.scatter.outliers.push({
+        x: 3.3 + (Math.random() - 0.5) * 0.5,
+        y: sign < 0 ? 0.4 + Math.random() * 0.4 : 4.5 + Math.random() * 0.4,
+        z: (Math.random() - 0.5) * 1.5
+      });
+      renderScatterPlot3D();
+      showToast('Outlier ekstrem ditambahkan! Perhatikan pergeseran garis regresi.', 'warning');
+    }
+
+    function clearScatterOutliers() {
+      appState.scatter.outliers = [];
+      renderScatterPlot3D();
+      showToast('Semua titik outlier dibersihkan.', 'info');
+    }
+
+    function updateBoxplotParams() {
+      appState.boxplot.iqrScaleB = parseFloat(document.getElementById('slider-iqr').value);
+      appState.boxplot.skewC = parseFloat(document.getElementById('slider-skew').value);
+
+      const iqrVal = appState.boxplot.iqrScaleB;
+      const iqrLabel = iqrVal < 1.0 ? 'Sempit' : (iqrVal > 1.8 ? 'Lebar' : 'Sedang');
+      document.getElementById('val-iqr').textContent = `${iqrLabel} (${iqrVal.toFixed(1)}x)`;
+
+      const sk = appState.boxplot.skewC;
+      const skLabel = sk > 0.2 ? 'Positif' : (sk < -0.2 ? 'Negatif' : 'Simetris');
+      document.getElementById('val-skew').textContent = `${skLabel} (${sk >= 0 ? '+' : ''}${sk.toFixed(1)})`;
+
+      renderBoxplot3D();
+    }
+
+    function toggleBoxplotOutliers() {
+      appState.boxplot.showOutliers = !appState.boxplot.showOutliers;
+      renderBoxplot3D();
+    }
+
+    function resetCurrentModule() {
+      if (appState.currentModule === 'normal') {
+        document.getElementById('slider-mean').value = 0;
+        document.getElementById('slider-sd').value = 1.0;
+        document.getElementById('slider-zscore').value = 1.0;
+        updateNormalParams();
+      } else if (appState.currentModule === 'scatter') {
+        document.getElementById('slider-corr').value = 0.80;
+        document.getElementById('slider-samples').value = 45;
+        appState.scatter.outliers = [];
+        generateBaseScatterSeed();
+        updateScatterParams();
+      } else if (appState.currentModule === 'boxplot') {
+        document.getElementById('slider-iqr').value = 1.5;
+        document.getElementById('slider-skew').value = 0.8;
+        appState.boxplot.showOutliers = true;
+        updateBoxplotParams();
+      }
+      showToast('Parameter modul dikembalikan ke pengaturan awal.', 'info');
+    }
+
+    // --- PENGATURAN MODE VIEWPORT: 3D/VR vs KAMERA AR vs AR MEJA VIRTUAL ---
+    async function setViewportMode(mode) {
+      appState.viewportMode = mode;
+
+      // Update style tombol header
+      ['3d', 'ar', 'desk'].forEach(m => {
+        const btn = document.getElementById(`btn-mode-${m}`);
+        if (m === mode) {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 bg-indigo-600 text-white shadow transition';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 text-slate-300 hover:text-white transition';
+        }
+      });
+
+      const videoEl = document.getElementById('ar-camera-feed');
+      const arHud = document.getElementById('ar-hud-overlay');
+      const statusText = document.getElementById('viewport-status-text');
+
+      // Hentikan stream kamera jika berpindah dari mode 'ar'
+      if (mode !== 'ar' && arCameraStream) {
+        arCameraStream.getTracks().forEach(track => track.stop());
+        arCameraStream = null;
+        videoEl.classList.add('hidden');
+      }
+
+      if (mode === '3d') {
+        scene.background = new THREE.Color(appState.isDark ? 0x090d16 : 0xe2e8f0);
+        virtualDeskGroup.visible = false;
+        gridHelper.visible = true;
+        arHud.classList.add('hidden');
+        statusText.textContent = '3D/VR INTERAKTIF AKTIF';
+      } else if (mode === 'desk') {
+        scene.background = new THREE.Color(appState.isDark ? 0x0f172a : 0xcbd5e1);
+        virtualDeskGroup.visible = true;
+        gridHelper.visible = false;
+        arHud.classList.remove('hidden');
+        statusText.textContent = 'AR MEJA BELAJAR VIRTUAL';
+        showToast('Objek 3D diproyeksikan ke permukaan Meja Belajar Virtual.', 'success');
+      } else if (mode === 'ar') {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'environment' },
+            audio: false
+          });
+          arCameraStream = stream;
+          videoEl.srcObject = stream;
+          videoEl.classList.remove('hidden');
+          scene.background = null; // Transparan agar feed kamera terlihat
+          virtualDeskGroup.visible = false;
+          gridHelper.visible = true;
+          arHud.classList.remove('hidden');
+          statusText.textContent = 'KAMERA WEBAR AKTIF (LIVE)';
+          showToast('Kamera WebAR aktif! Arahkan kamera ke meja untuk melihat hologram statistika.', 'success');
+        } catch (err) {
+          // Fallback otomatis ke AR Meja Belajar Virtual jika izin kamera ditolak / perangkat tanpa kamera
+          showToast('Akses kamera tidak tersedia/ditolak. Beralih ke Simulasi AR Meja Virtual.', 'warning');
+          setViewportMode('desk');
+        }
+      }
+    }
+
+    function toggleAutoRotate() {
+      appState.autoRotate = !appState.autoRotate;
+      const btn = document.getElementById('btn-autorotate');
+      btn.classList.toggle('bg-indigo-600', appState.autoRotate);
+      btn.classList.toggle('text-white', appState.autoRotate);
+    }
+
+    function resetCameraView() {
+      camera.position.set(5.5, 4.5, 7.5);
+      controls.target.set(0, 1.2, 0);
+      controls.update();
+    }
+
+    function toggleTheme() {
+      appState.isDark = !appState.isDark;
+      document.documentElement.classList.toggle('dark', appState.isDark);
+      const body = document.body;
+      const icon = document.getElementById('theme-icon');
+
+      if (appState.isDark) {
+        body.className = 'bg-slate-950 text-slate-100 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-300 min-h-screen flex flex-col';
+        icon.className = 'fa-solid fa-sun';
+        if (appState.viewportMode === '3d') scene.background = new THREE.Color(0x090d16);
+      } else {
+        body.className = 'bg-slate-100 text-slate-900 transition-colors duration-300 min-h-screen flex flex-col';
+        icon.className = 'fa-solid fa-moon';
+        if (appState.viewportMode === '3d') scene.background = new THREE.Color(0xe2e8f0);
+      }
+    }
+
+    // =========================================================================
+    // 6. INTEGRASI GENERATIVE AI (GEMINI API) — AI DATA TUTOR
+    // =========================================================================
+    async function callGeminiAPI(userPrompt, systemPrompt, useJsonSchema = false) {
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
+
+      const payload = {
+        contents: [{ parts: [{ text: userPrompt }] }],
+        systemInstruction: {
+          parts: [{ text: systemPrompt }]
+        }
+      };
+
+      if (useJsonSchema) {
+        payload.generationConfig = {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              datasetTitle: { type: "STRING" },
+              recommendedModule: { type: "STRING", enum: ["normal", "scatter", "boxplot"] },
+              mean: { type: "NUMBER" },
+              sd: { type: "NUMBER" },
+              correlation: { type: "NUMBER" },
+              iqrScale: { type: "NUMBER" },
+              skewness: { type: "NUMBER" },
+              storySummary: { type: "STRING" },
+              miniDatasetSample: {
+                type: "ARRAY",
+                items: { type: "STRING" }
+              },
+              literacyQuestion: { type: "STRING" }
+            },
+            required: ["datasetTitle", "recommendedModule", "storySummary", "miniDatasetSample", "literacyQuestion"]
+          }
+        };
+      }
+
+      // Exponential backoff retry (1s, 2s, 4s)
+      const delays = [1000, 2000, 4000];
+      for (let attempt = 0; attempt <= delays.length; attempt++) {
+        try {
+          const response = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+
+          const data = await response.json();
+          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!text) throw new Error("Respons AI kosong");
+          return text;
+        } catch (error) {
+          if (attempt === delays.length) {
+            throw error;
+          }
+          await new Promise(resolve => setTimeout(resolve, delays[attempt]));
+        }
+      }
+    }
+
+    function appendChatMessage(sender, htmlContent) {
+      const container = document.getElementById('chat-messages');
+      const wrapper = document.createElement('div');
+
+      if (sender === 'user') {
+        wrapper.className = 'flex justify-end gap-2';
+        wrapper.innerHTML = `
+          <div class="bg-indigo-600 text-white p-3 rounded-2xl rounded-tr-none max-w-[85%] shadow">
+            ${htmlContent}
+          </div>
+        `;
+      } else {
+        wrapper.className = 'flex gap-2.5';
+        wrapper.innerHTML = `
+          <div class="w-7 h-7 rounded-lg bg-teal-500/20 border border-teal-500/40 flex items-center justify-center text-teal-300 shrink-0 mt-0.5">
+            <i class="fa-solid fa-robot text-[11px]"></i>
+          </div>
+          <div class="glass-card p-3 rounded-2xl rounded-tl-none text-slate-200 max-w-[88%] space-y-1.5">
+            ${htmlContent}
+          </div>
+        `;
+      }
+
+      container.appendChild(wrapper);
+      container.scrollTop = container.scrollHeight;
+      return wrapper;
+    }
+
+    function formatMarkdownSimple(text) {
+      return text
+        .replace(/\*\*(.*?)\*\*/g, '<strong class="text-indigo-300">$1</strong>')
+        .replace(/\*(.*?)\*/g, '<em>$1</em>')
+        .replace(/\n/g, '<br>');
+    }
+
+    // --- FITUR AI 1: JELASKAN VISUALISASI 3D SAAT INI ---
+    async function explainCurrentVisualization() {
+      const btn = document.getElementById('btn-explain-3d');
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>Menganalisis Objek 3D...</span>`;
+
+      let contextDesc = "";
+      if (appState.currentModule === 'normal') {
+        const area = (erf(appState.normal.zScore / Math.SQRT2) * 100).toFixed(1);
+        contextDesc = `Modul: Distribusi Normal & Kurva Lonceng 3D. Konteks dataset: "${appState.activeDatasetTitle}". Mean (μ) = ${appState.normal.mean}, Standar Deviasi (σ) = ${appState.normal.sd}, Batas Z-Score = ±${appState.normal.zScore}σ (mencakup ${area}% area kurva).`;
+      } else if (appState.currentModule === 'scatter') {
+        contextDesc = `Modul: Scatter Plot 3D & Regresi Linear. Konteks dataset: "${appState.activeDatasetTitle}". Koefisien Korelasi Target (r) = ${appState.scatter.correlation}, Jumlah Sampel = ${appState.scatter.sampleCount}, Jumlah Outlier Ekstrem = ${appState.scatter.outliers.length}.`;
+      } else {
+        contextDesc = `Modul: Boxplot Multivariat 3D. Konteks dataset: "${appState.activeDatasetTitle}". Skala IQR Kelompok B = ${appState.boxplot.iqrScaleB}x, Kemencengan (Skewness) Kelompok C = ${appState.boxplot.skewC}, Outlier ditampilkan = ${appState.boxplot.showOutliers}.`;
+      }
+
+      appendChatMessage('user', `<i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Jelaskan makna visualisasi 3D saya saat ini.`);
+      const loadingBubble = appendChatMessage('ai', `<span class="text-slate-400 italic"><i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i>AI Tutor sedang membaca parameter ruang 3D Anda...</span>`);
+
+      try {
+        const sysPrompt = "Anda adalah dosen Statistika & Literasi Data yang ramah, suportif, dan ahli visualisasi data. Jelaskan kondisi grafik 3D mahasiswa dalam Bahasa Indonesia yang sangat intuitif, terstruktur (gunakan poin singkat), dan beri 1 peringatan literasi data agar tidak salah menafsirkan grafik tersebut. Maksimal 150 kata.";
+        const reply = await callGeminiAPI(`Jelaskan secara intuitif kondisi visualisasi 3D berikut kepada mahasiswa:\n${contextDesc}`, sysPrompt, false);
+        loadingBubble.querySelector('.glass-card').innerHTML = formatMarkdownSimple(reply);
+      } catch (err) {
+        loadingBubble.querySelector('.glass-card').innerHTML = `<span class="text-rose-400">Maaf, koneksi ke Gemini AI sedang sibuk. Silakan coba lagi beberapa saat.</span>`;
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles"></i><span>Jelaskan Visualisasi 3D Saat Ini</span>`;
+      }
+    }
+
+    // --- FITUR AI 2: GENERATOR STUDI KASUS DATA NYATA + AUTO-3D ---
+    async function generateRealCaseStudy() {
+      const inputEl = document.getElementById('case-topic-input');
+      const topic = inputEl.value.trim();
+      if (!topic) {
+        showToast('Masukkan topik studi kasus terlebih dahulu (misal: penjualan kopi).', 'warning');
+        return;
+      }
+
+      const btn = document.getElementById('btn-generate-case');
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i>`;
+
+      appendChatMessage('user', `<i class="fa-solid fa-flask mr-1"></i> Buat studi kasus data nyata: <strong>${topic}</strong>`);
+      const loadingBubble = appendChatMessage('ai', `<span class="text-teal-300 italic"><i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i>Menyusun dataset mini & menyinkronkan ke ruang 3D...</span>`);
+
+      try {
+        const sysPrompt = `Anda adalah generator studi kasus statistika interaktif dalam Bahasa Indonesia. Berdasarkan topik dari pengguna, pilih modul visualisasi 3D paling cocok ('normal', 'scatter', atau 'boxplot'), tentukan parameter realistis dalam rentang: mean (-2.0 s.d. 2.0), sd (0.6 s.d. 1.8), correlation (-0.9 s.d. 0.9), iqrScale (0.7 s.d. 2.2), skewness (-1.2 s.d. 1.2). Berikan 4 contoh observasi dataset mini dan 1 pertanyaan kritis literasi data.`;
+
+        const rawJson = await callGeminiAPI(`Topik studi kasus: "${topic}"`, sysPrompt, true);
+        const parsed = JSON.parse(rawJson);
+
+        // Sinkronkan ke Visualisasi 3D secara otomatis!
+        appState.activeDatasetTitle = parsed.datasetTitle || topic;
+        document.getElementById('dataset-badge').innerHTML = `<i class="fa-solid fa-database mr-1"></i> ${appState.activeDatasetTitle}`;
+
+        const targetMod = parsed.recommendedModule || 'normal';
+        switchModule(targetMod);
+
+        if (targetMod === 'normal') {
+          const m = Math.max(-2.5, Math.min(2.5, parsed.mean ?? 0.5));
+          const s = Math.max(0.5, Math.min(2.0, parsed.sd ?? 1.1));
+          document.getElementById('slider-mean').value = m;
+          document.getElementById('slider-sd').value = s;
+          updateNormalParams();
+        } else if (targetMod === 'scatter') {
+          const r = Math.max(-0.95, Math.min(0.95, parsed.correlation ?? 0.75));
+          document.getElementById('slider-corr').value = r;
+          updateScatterParams();
+        } else if (targetMod === 'boxplot') {
+          const iqr = Math.max(0.5, Math.min(2.5, parsed.iqrScale ?? 1.5));
+          const sk = Math.max(-1.5, Math.min(1.5, parsed.skewness ?? 0.7));
+          document.getElementById('slider-iqr').value = iqr;
+          document.getElementById('slider-skew').value = sk;
+          updateBoxplotParams();
+        }
+
+        const samplesHtml = (parsed.miniDatasetSample || [])
+          .map(item => `<li class="font-mono text-[11px] text-teal-200">${item}</li>`)
+          .join('');
+
+        loadingBubble.querySelector('.glass-card').innerHTML = `
+          <div class="space-y-2">
+            <div class="text-xs font-bold text-teal-300"><i class="fa-solid fa-check-circle mr-1"></i> Studi Kasus: ${parsed.datasetTitle}</div>
+            <p class="text-slate-200">${parsed.storySummary}</p>
+            <div class="bg-slate-900/70 p-2 rounded-lg border border-slate-700/70">
+              <div class="text-[10px] uppercase text-slate-400 mb-1">Sampel Observasi Mini:</div>
+              <ul class="list-disc list-inside space-y-0.5">${samplesHtml}</ul>
+            </div>
+            <div class="bg-amber-500/15 border border-amber-500/30 p-2 rounded-lg text-amber-200 text-[11px]">
+              <strong><i class="fa-solid fa-question-circle mr-1"></i> Tantangan Literasi Data:</strong><br>${parsed.literacyQuestion}
+            </div>
+          </div>
+        `;
+        inputEl.value = '';
+        showToast(`Visualisasi 3D diperbarui ke studi kasus: ${parsed.datasetTitle}`, 'success');
+      } catch (err) {
+        loadingBubble.querySelector('.glass-card').innerHTML = `<span class="text-rose-400">Gagal membuat studi kasus otomatis. Silakan coba topik lain.</span>`;
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fa-solid fa-bolt"></i> Buat`;
+      }
+    }
+
+    // --- FITUR AI 3: TANYA JAWAB BEBAS LITERASI DATA ---
+    function askQuickQuestion(questionText) {
+      document.getElementById('chat-input').value = questionText;
+      sendUserChat();
+    }
+
+    async function sendUserChat() {
+      const inputEl = document.getElementById('chat-input');
+      const text = inputEl.value.trim();
+      if (!text) return;
+
+      inputEl.value = '';
+      appendChatMessage('user', text);
+      const loadingBubble = appendChatMessage('ai', `<span class="text-slate-400 italic"><i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i>Mengetik jawaban...</span>`);
+
+      try {
+        const sysPrompt = "Anda adalah AI Data Tutor untuk mahasiswa mata kuliah Statistika Dasar & Literasi Data. Jawab dalam Bahasa Indonesia yang jelas, ringkas, dilengkapi contoh kehidupan nyata, dan dorong berpikir kritis terhadap data. Maksimal 160 kata.";
+        const reply = await callGeminiAPI(text, sysPrompt, false);
+        loadingBubble.querySelector('.glass-card').innerHTML = formatMarkdownSimple(reply);
+      } catch (err) {
+        loadingBubble.querySelector('.glass-card').innerHTML = `<span class="text-rose-400">Terjadi gangguan jaringan saat menghubungi AI Tutor.</span>`;
+      }
+    }
+
+    function clearChatHistory() {
+      const container = document.getElementById('chat-messages');
+      container.innerHTML = `
+        <div class="text-center text-[11px] text-slate-500 py-2">
+          Riwayat percakapan dibersihkan. Silakan ajukan pertanyaan baru!
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 7. MODUL KUIS INTERAKTIF LITERASI DATA & SINKRONISASI 3D
+    // =========================================================================
+    const quizQuestions = [
+      {
+        module: 'normal',
+        type: 'Interpretasi Kurva Normal 3D',
+        question: 'Pada grafik Distribusi Normal 3D, jika Standar Deviasi (σ) diperbesar dari 1.0 menjadi 2.0 sementara Mean (μ) tetap 0, apa yang terjadi pada bentuk kurva lonceng?',
+        options: [
+          'Kurva semakin tinggi meruncing dan sempit di tengah',
+          'Kurva melebar ke samping dan puncaknya menjadi lebih landai (rendah)',
+          'Kurva bergeser seluruhnya ke arah kanan sumbu X',
+          'Luas total di bawah kurva bertambah menjadi 200%'
+        ],
+        correctIndex: 1,
+        explanation: 'Tepat! Standar deviasi (σ) mengukur sebaran data. Semakin besar σ, data semakin menyebar sehingga kurva melebar dan puncaknya menurun agar luas total tetap 100%.'
+      },
+      {
+        module: 'scatter',
+        type: 'Literasi Data & Outlier',
+        question: 'Sebuah penelitian menunjukkan korelasi positif (r = +0.85) antara konsumsi es krim dan kasus tenggelam di pantai. Kesimpulan literasi data manakah yang paling tepat?',
+        options: [
+          'Makan es krim menyebabkan orang kehilangan keseimbangan saat berenang',
+          'Terdapat variabel perancu (confounding variable) seperti cuaca panas/musim liburan',
+          'Grafik scatter plot pasti mengalami kesalahan perhitungan regresi',
+          'Korelasi +0.85 membuktikan hubungan sebab-akibat langsung'
+        ],
+        correctIndex: 1,
+        explanation: 'Luar biasa! Korelasi ≠ Kausalitas. Cuaca panas meningkatkan penjualan es krim sekaligus jumlah pengunjung pantai yang berenang.'
+      },
+      {
+        module: 'boxplot',
+        type: 'Membaca Boxplot Multivariat 3D',
+        question: 'Pada visualisasi Boxplot 3D Kelompok C, garis Median (kuning) berada jauh lebih dekat ke batas bawah kotak (Q1) daripada ke batas atas (Q3). Ini menandakan bahwa data...',
+        options: [
+          'Berdistribusi simetris sempurna',
+          'Memiliki kemencengan positif (right-skewed) dengan ekor nilai tinggi di atas',
+          'Tidak memiliki nilai jangkauan interkuartil (IQR)',
+          'Seluruh datanya bernilai negatif'
+        ],
+        correctIndex: 1,
+        explanation: 'Benar! Ketika jarak Median ke Q3 lebih panjang daripada ke Q1, 50% data bagian atas tersebar lebih luas (menceng positif/kanan).'
+      },
+      {
+        module: 'scatter',
+        type: 'Dampak Outlier pada Regresi',
+        question: 'Apa risiko utama jika seorang analis data langsung menghapus semua titik outlier merah pada Scatter Plot tanpa investigasi terlebih dahulu?',
+        options: [
+          'Garis regresi akan menjadi vertikal tegak lurus',
+          'Dapat menghilangkan temuan anomali penting (misal: deteksi penipuan atau fenomena baru) dan membiaskan model',
+          'Nilai koefisien determinasi (R²) akan selalu menjadi 0%',
+          'Tidak ada risiko karena outlier selalu merupakan salah ketik'
+        ],
+        correctIndex: 1,
+        explanation: 'Sangat kritis! Dalam literasi data, outlier bisa berupa kesalahan input, tetapi bisa juga merupakan sinyal paling berharga dari fenomena nyata.'
+      }
+    ];
+
+    let currentQuizIdx = 0;
+    let quizScore = 0;
+    let answeredCurrent = false;
+
+    function toggleQuizModal(show) {
+      const modal = document.getElementById('quiz-modal');
+      modal.classList.toggle('hidden', !show);
+      if (show) renderQuizQuestion();
+    }
+
+    function renderQuizQuestion() {
+      const q = quizQuestions[currentQuizIdx];
+      answeredCurrent = false;
+
+      document.getElementById('quiz-progress-text').textContent = `Tantangan ${currentQuizIdx + 1} dari ${quizQuestions.length}`;
+      document.getElementById('quiz-type-badge').textContent = q.type;
+      document.getElementById('quiz-question').textContent = q.question;
+
+      const feedbackEl = document.getElementById('quiz-feedback');
+      feedbackEl.classList.add('hidden');
+
+      const optionsEl = document.getElementById('quiz-options');
+      optionsEl.innerHTML = '';
+
+      q.options.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'w-full text-left p-3 rounded-xl glass-card hover:border-indigo-400 text-xs text-slate-200 transition flex items-center gap-2.5';
+        btn.innerHTML = `<span class="w-6 h-6 rounded-lg bg-slate-800 border border-slate-600 flex items-center justify-center font-mono font-bold shrink-0">${String.fromCharCode(65 + idx)}</span><span>${opt}</span>`;
+        btn.onclick = () => selectQuizAnswer(idx, btn);
+        optionsEl.appendChild(btn);
+      });
+    }
+
+    function selectQuizAnswer(selectedIdx, btnEl) {
+      if (answeredCurrent) return;
+      answeredCurrent = true;
+
+      const q = quizQuestions[currentQuizIdx];
+      const isCorrect = selectedIdx === q.correctIndex;
+      const feedbackEl = document.getElementById('quiz-feedback');
+
+      if (isCorrect) {
+        quizScore++;
+        document.getElementById('quiz-score-badge').textContent = `${quizScore}/${quizQuestions.length}`;
+        btnEl.classList.add('border-teal-400', 'bg-teal-500/20');
+        feedbackEl.className = 'p-3 rounded-xl text-xs leading-relaxed bg-teal-500/20 border border-teal-500/40 text-teal-200';
+        feedbackEl.innerHTML = `<strong><i class="fa-solid fa-circle-check mr-1"></i> Jawaban Benar!</strong> ${q.explanation}`;
+      } else {
+        btnEl.classList.add('border-rose-400', 'bg-rose-500/20');
+        feedbackEl.className = 'p-3 rounded-xl text-xs leading-relaxed bg-rose-500/20 border border-rose-500/40 text-rose-200';
+        feedbackEl.innerHTML = `<strong><i class="fa-solid fa-circle-xmark mr-1"></i> Kurang Tepat.</strong> ${q.explanation}`;
+      }
+      feedbackEl.classList.remove('hidden');
+    }
+
+    function nextQuizQuestion() {
+      currentQuizIdx = (currentQuizIdx + 1) % quizQuestions.length;
+      if (currentQuizIdx === 0) {
+        showToast(`Siklus kuis selesai! Skor Anda: ${quizScore}/${quizQuestions.length}`, 'success');
+        quizScore = 0;
+        document.getElementById('quiz-score-badge').textContent = `0/${quizQuestions.length}`;
+      }
+      renderQuizQuestion();
+    }
+
+    function applyQuizHintTo3D() {
+      const q = quizQuestions[currentQuizIdx];
+      switchModule(q.module);
+      toggleQuizModal(false);
+      showToast(`Viewport 3D diarahkan ke modul "${q.module.toUpperCase()}" untuk eksplorasi langsung.`, 'info');
+    }
+
+    // =========================================================================
+    // 8. INISIALISASI SAAT HALAMAN SELESAI DIMUAT
+    // =========================================================================
+    window.onload = function () {
+      initThreeJS();
+      animate();
+    };
+  </script>
+</body>
+</html>
